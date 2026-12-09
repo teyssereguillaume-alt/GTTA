@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>ASPHALTE — open world dans Street View</title>
+  <meta name="description" content="Un jeu open world dans les vraies rues du monde : missions, voitures, poursuites.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Cpath d='M32 8 52 56H40l-8-20-8 20H12z' fill='%23ffd23f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Le monde -->
+  <div id="pano"></div>
+  <div id="vignette"></div>
+
+  <!-- Tableau de bord (mode voiture) -->
+  <div id="hood" class="hidden" aria-hidden="true">
+    <svg class="dash" viewBox="0 0 1000 200" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="dashg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2a2d35"/>
+          <stop offset="1" stop-color="#0c0d10"/>
+        </linearGradient>
+      </defs>
+      <path d="M0 200V110Q500 30 1000 110V200Z" fill="url(#dashg)"/>
+      <path d="M0 110Q500 30 1000 110" fill="none" stroke="#ffd23f" stroke-opacity=".35" stroke-width="2"/>
+    </svg>
+    <div id="wheel">
+      <svg viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="86" fill="none" stroke="#17181c" stroke-width="20"/>
+        <circle cx="100" cy="100" r="86" fill="none" stroke="#3a3d46" stroke-width="3"/>
+        <path d="M14 104h172M100 104v82" stroke="#17181c" stroke-width="18" stroke-linecap="round"/>
+        <circle cx="100" cy="102" r="24" fill="#24262d" stroke="#ffd23f" stroke-width="3"/>
+        <rect x="94" y="12" width="12" height="10" rx="2" fill="#ffd23f"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="mission-card" class="panel hidden">
+      <div class="mc-head"><span id="mc-icon"></span><span id="mc-name"></span></div>
+      <div id="mc-stage"></div>
+      <div class="mc-foot"><span id="mc-timer"></span><span id="mc-reward"></span></div>
+    </div>
+
+    <div id="stats" class="panel">
+      <div id="money">0 €</div>
+      <div id="level"><span id="lvl">Niv. 1</span><div class="bar"><div id="rep-bar"></div></div></div>
+      <div id="heat" title="Chaleur : plus elle est haute, plus la police est rapide">
+        <span class="lbl">Chaleur</span><i></i><i></i><i></i><i></i><i></i>
+      </div>
+    </div>
+
+    <div id="compass" class="hidden">
+      <div id="compass-arrow"><svg viewBox="0 0 40 40"><path d="M20 3 34 35 20 27 6 35z" fill="#ffd23f" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
+      <div id="compass-dist"></div>
+    </div>
+
+    <div id="chase" class="hidden">
+      <div class="lbl">Police à <span id="chase-dist">0 m</span></div>
+      <div class="bar"><div id="chase-bar"></div></div>
+    </div>
+
+    <div id="minimap-wrap">
+      <div id="minimap"></div>
+      <div id="minimap-hint">M : grande carte</div>
+      <button id="map-close" class="hidden" aria-label="Fermer la carte">✕</button>
+    </div>
+
+    <div id="speedo" class="panel">
+      <div id="mode-label">À pied</div>
+      <div><span id="speed-val">0</span> <span class="unit">km/h</span></div>
+      <div id="car-health" class="bar hidden"><div id="car-health-bar"></div></div>
+    </div>
+
+    <div id="buttons">
+      <button id="btn-phone" title="Téléphone (T)">📱</button>
+      <button id="btn-sound" title="Son">🔊</button>
+      <button id="btn-pause" title="Pause (P)">⏸</button>
+    </div>
+
+    <div id="hint"></div>
+    <div id="toasts"></div>
+  </div>
+
+  <div id="big-text" class="hidden"><div class="t"></div><div class="s"></div></div>
+
+  <!-- Téléphone / missions -->
+  <div id="phone" class="hidden">
+    <div class="phone-top"><span>📶 ASPHALTE</span><button id="phone-close" aria-label="Fermer">✕</button></div>
+    <h2>Contrats</h2>
+    <div id="phone-missions"></div>
+    <button id="phone-abandon" class="danger hidden">Abandonner la mission</button>
+    <div id="phone-stats"></div>
+  </div>
+
+  <!-- Pause -->
+  <div id="pause" class="overlay hidden">
+    <div class="box">
+      <h1>Pause</h1>
+      <button id="btn-resume" class="primary">Reprendre</button>
+      <button id="btn-city">Changer de ville</button>
+      <button id="btn-forget-key" class="hidden">Oublier ma clé API</button>
+      <div class="controls" id="pause-controls"></div>
+    </div>
+  </div>
+
+  <!-- Écran titre -->
+  <div id="start" class="overlay">
+    <div class="box wide">
+      <div class="logo">ASPHALTE</div>
+      <p class="tagline">Les vraies rues du monde sont ton terrain de jeu.</p>
+      <a class="featured" href="marseille/">🏙️ <b>MARSEILLE 3D</b><span>Jouable tout de suite, sans clé API</span></a>
+      <h3>Ou en Street View (clé Google requise)</h3>
+
+      <div id="key-box" class="hidden">
+        <label for="key-input">Clé API Google Maps (Maps JavaScript API)</label>
+        <input id="key-input" type="password" autocomplete="off" placeholder="AIza…">
+        <small>Elle reste dans ton navigateur. Sur Render, configure plutôt la variable GOOGLE_MAPS_API_KEY.</small>
+      </div>
+
+      <h3>Choisis ta ville</h3>
+      <div id="cities"></div>
+      <div class="row">
+        <button id="btn-geo">📍 Ma position</button>
+        <button id="btn-random">🎲 Surprise</button>
+      </div>
+      <div id="start-msg"></div>
+      <div class="controls" id="start-controls"></div>
+      <div id="save-info"></div>
+    </div>
+  </div>
+
+  <!-- Contrôles tactiles -->
+  <div id="touch" class="hidden">
+    <div class="pad">
+      <button data-k="up">▲</button>
+      <button data-k="left">◀</button>
+      <button data-k="down">▼</button>
+      <button data-k="right">▶</button>
+    </div>
+    <div class="acts">
+      <button data-a="car">🚗</button>
+      <button data-a="horn">📯</button>
+    </div>
+  </div>
+
+  <script src="config.js" onerror="window.ASPHALTE_CONFIG = window.ASPHALTE_CONFIG || {}"></script>
+  <script src="game.js"></script>
+</body>
+</html>
